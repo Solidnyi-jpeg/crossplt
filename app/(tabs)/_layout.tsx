@@ -63,7 +63,7 @@ export default function TabLayout() {
         <Tabs.Screen
           name="explore"
           options={{
-            title: 'lab6',
+            title: 'lab6(11)',
             tabBarIcon: ({ color }) => <IconSymbol size={28} name="house.fill" color={color} />,
           }}
         />
@@ -96,6 +96,7 @@ export default function TabLayout() {
             tabBarIcon: ({ color }) => <IconSymbol size={28} name="folder.fill" color={color} />,
           }}
         />
+         
       </Tabs>
     </>
   );

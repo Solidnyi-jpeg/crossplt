@@ -1,120 +1,69 @@
-import { useEffect, useState } from 'react';
-import { View, Text, FlatList, ActivityIndicator, StyleSheet, Button } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, StyleSheet, Dimensions, Text, Animated } from 'react-native';
+import { Accelerometer } from 'expo-sensors';
 
-type User = {
-  id: number;
-  name: string;
-  email: string;
-};
-type products = {
-  userId: number;
-  id: number;
-  title: string;
-  body: string;
-};
+const { width, height } = Dimensions.get('window');
 
+export default function AnimatedAccelerometer() {
+  const [accData, setAccData] = useState({ x: 0, y: 0, z: 0 });
 
-export default function Index() {
-  const [users, setUsers] = useState<User[]>([]);
-  const [products, setProducts] = useState<products[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-  const [showProducts, setShowProducts] = useState<boolean>(false);
+  // Використовуємо Animated.Value для плавного руху
+  const animX = useRef(new Animated.Value(width / 2 - 30)).current;
+  const animY = useRef(new Animated.Value(height * 0.3 - 30)).current;
 
   useEffect(() => {
-    const fetchUsers = async () => {
-      try {
-        setLoading(true);
-        const response = await fetch('https://jsonplaceholder.typicode.com/users');
+    const subscription = Accelerometer.addListener((data) => {
+      setAccData(data);
 
-        if (!response.ok) {
-          throw new Error('Network error');
-        }
+      // Обчислюємо нову позицію квадрата
+      const centerX = width / 2 - 30;
+      const centerY = height * 0.3 - 30;
+      const newX = centerX + data.x * 150;
+      const newY = centerY - data.y * 150;
 
-        const data: User[] = await response.json();
-        setUsers(data);
-      } catch (error) {
-        setError('Помилка при завантаженні даних');
-      } finally {
-        setLoading(false);
-      }
-    };
+      // Анімуємо рух квадрата
+      Animated.spring(animX, {
+        toValue: newX,
+        useNativeDriver: true,
+        speed: 20,
+        bounciness: 5,
+      }).start();
 
-    fetchUsers();
-  }, []);
+      Animated.spring(animY, {
+        toValue: newY,
+        useNativeDriver: true,
+        speed: 20,
+        bounciness: 5,
+      }).start();
+    });
 
-  const fetchProducts = async () => {
-    try {
-      setLoading(true);
-      const response = await fetch('https://jsonplaceholder.typicode.com/posts'); 
+    Accelerometer.setUpdateInterval(50); // 20 разів на секунду
 
-      if (!response.ok) {
-        throw new Error('Network error');
-      }
+    return () => subscription.remove();
+  }, [animX, animY]);
 
-      const data: products[] = await response.json();
-      setProducts(data);
-    } catch (error) {
-      setError('Помилка при завантаженні продуктів');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleToggle = () => {
-    setError(null); 
-    if (!showProducts) {
-      fetchProducts();
-    }
-    setShowProducts(!showProducts);
-  };
-
-  if (loading) {
-    return (
-      <View style={styles.loader}>
-        <ActivityIndicator size="large" color="#0000ff" />
-        <Text>Завантаження...</Text>
-      </View>
-    );
-  }
-
-  if (error) {
-    return <Text style={styles.error}>{error}</Text>;
-  }
+  // Колір квадрату залежно від осі X
+  const squareColor = accData.x > 0.5 ? 'red' : accData.x < -0.5 ? 'blue' : 'green';
 
   return (
     <View style={styles.container}>
-      <Button
-        title={showProducts ? "Показати користувачів" : "Показати продукти"}
-        onPress={handleToggle}
-      />
-
-      {showProducts ? (
-         <FlatList<products>
-             data={products}
-             keyExtractor={(item) => item.id.toString()}
-          renderItem={({ item }) => (
-                <View style={styles.item}>
-               <Text style={styles.name}>{item.title}</Text>
-               <Text style={styles.email}>{item.body}</Text>
-              </View>
-        )}
-          style={{ marginTop: 20 }}
-         />
-          ) : (
-  <FlatList<User>
-    data={users}
-    keyExtractor={(item) => item.id.toString()}
-    renderItem={({ item }) => (
-      <View style={styles.item}>
-        <Text style={styles.name}>{item.name}</Text>
-        <Text style={styles.email}>{item.email}</Text>
+      <Text style={styles.title}>Анімаційний акселерометр</Text>
+      <View style={styles.area}>
+        <Animated.View
+          style={[
+            styles.square,
+            {
+              backgroundColor: squareColor,
+              transform: [{ translateX: animX }, { translateY: animY }],
+            },
+          ]}
+        />
       </View>
-    )}
-    style={{ marginTop: 20 }}
-  />
-)}
-
+      <View style={styles.data}>
+        <Text>X: {accData.x.toFixed(2)}</Text>
+        <Text>Y: {accData.y.toFixed(2)}</Text>
+        <Text>Z: {accData.z.toFixed(2)}</Text>
+      </View>
     </View>
   );
 }
@@ -122,33 +71,28 @@ export default function Index() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 20,
-  },
-  loader: {
-    flex: 1,
-    justifyContent: 'center',
+    backgroundColor: '#f0f0f0',
+    paddingTop: 40,
     alignItems: 'center',
   },
-  error: {
-    color: 'red',
-    textAlign: 'center',
-    marginTop: 20,
-  },
-  item: {
-    padding: 15,
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 8,
-    marginBottom: 20,
-    backgroundColor: '#f9f9f9',
-  },
-  name: {
+  title: {
+    fontSize: 24,
     fontWeight: 'bold',
-    fontSize: 16,
-    marginBottom: 4,
+    marginBottom: 20,
   },
-  email: {
-    fontSize: 14,
-    color: '#555',
+  area: {
+    width: width,
+    height: height * 0.6,
+    backgroundColor: '#e0e0e0',
+    position: 'relative',
+  },
+  square: {
+    width: 60,
+    height: 60,
+    borderRadius: 10,
+    position: 'absolute',
+  },
+  data: {
+    marginTop: 20,
   },
 });
